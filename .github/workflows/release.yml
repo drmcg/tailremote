@@ -340,8 +340,11 @@ jobs:
           install -Dm755 build-linux-mint/tailremote dist/tailremote-${VERSION}/usr/bin/tailremote
           cp -a web dist/tailremote-${VERSION}/usr/share/tailremote/web
           install -Dm755 linux/packaging/install-mint.sh dist/tailremote-${VERSION}/install-mint.sh
+          install -Dm755 linux/packaging/install-mint-xvfb-deps.sh dist/tailremote-${VERSION}/install-mint-xvfb-deps.sh
           install -Dm755 linux/packaging/waybar-tailremote.sh dist/tailremote-${VERSION}/usr/share/tailremote/waybar-tailremote.sh
           install -Dm644 linux/packaging/tailremote-host.service dist/tailremote-${VERSION}/usr/lib/systemd/user/tailremote-host.service
+          install -Dm755 linux/packaging/tailremote-xvfb dist/tailremote-${VERSION}/usr/bin/tailremote-xvfb
+          install -Dm644 linux/packaging/tailremote-xvfb.service dist/tailremote-${VERSION}/usr/lib/systemd/user/tailremote-xvfb.service
           install -Dm644 linux/packaging/tailremote.desktop dist/tailremote-${VERSION}/usr/share/applications/tailremote.desktop
 
           tar -C dist -czf "dist/tailremote-${VERSION}-linux-mint-x86_64.tar.gz" "tailremote-${VERSION}"

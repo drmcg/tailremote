@@ -1,4 +1,5 @@
 #include "tr_input_wayland_internal.h"
+#include "tr_capture.h"
 /* Linux evdev mouse button codes (<linux/input-event-codes.h>) */
 enum {
     TR_BTN_LEFT   = 0x110,
@@ -298,7 +299,11 @@ tr_input_t *tr_input_create_for_display(const char *display_id) {
         return NULL;
     }
 
+#ifdef TAILREMOTE_HAS_X11
+    in->display = tr_capture_is_x11_session() ? NULL : wl_display_connect(NULL);
+#else
     in->display = wl_display_connect(NULL);
+#endif
     if (!in->display) {
 #ifdef TAILREMOTE_HAS_X11
         in->x11_display = XOpenDisplay(NULL);

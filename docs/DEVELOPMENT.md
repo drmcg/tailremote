@@ -51,7 +51,17 @@ ctest --test-dir linux/build --output-on-failure
 sudo install -Dm755 linux/build/tailremote /usr/bin/tailremote
 ```
 
-Mint Cinnamon X11 sessions use X11 capture and XTest input. Build release binaries on Ubuntu 22.04 (glibc 2.35) or older to keep them compatible with supported Mint releases; do not build them on the newest Ubuntu runner. Wayland sessions require the compositor to provide `zwlr-screencopy-v1`, while virtual/headless displays remain Hyprland-only.
+Mint Cinnamon X11 sessions use X11 capture and XTest input. Build release binaries on Ubuntu 22.04 (glibc 2.35) or older to keep them compatible with supported Mint releases; do not build them on the newest Ubuntu runner. Wayland sessions require the compositor to provide `zwlr-screencopy-v1`.
+
+For a monitorless Mint host, the release archive includes an **opt-in, separate Xvfb + Xfce desktop**. It is not a virtual output inside Cinnamon; it creates a fixed-size, software-rendered desktop that TailRemote can capture and control. The bundled dependency helper installs the optional runtime packages, then enable the user service:
+
+```sh
+./install-mint-xvfb-deps.sh
+sudo loginctl enable-linger "$USER"
+systemctl --user enable --now tailremote-xvfb.service
+```
+
+The default size is 1920x1080. To customize it, run `systemctl --user edit tailremote-xvfb.service` and add `[Service]` followed by `Environment=TAILREMOTE_XVFB_SIZE=2560x1440`, then run `systemctl --user restart tailremote-xvfb.service`. Use `systemctl --user status tailremote-xvfb.service` and `journalctl --user -u tailremote-xvfb.service` for diagnostics. Do not also start `tailremote-host.service` for the Cinnamon session; the Xvfb service starts its own host process. Xvfb is software-rendered, has no monitor/GPU acceleration guarantees, and does not provide Cinnamon's existing desktop, clipboard integration, or TailRemote's dynamic resize/add-display API.
 
 ### Slim WebRTC Source Build (macOS Benchmark / Receiver Harness Only)
 Production macOS, Windows, and Linux builds use the in-tree C `tailrtc/` engine. If you want to run the macOS head-to-head `MediaTransport` benchmark against libwebrtc M158 as a reference receiver:

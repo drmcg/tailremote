@@ -21,3 +21,4 @@ fi
 
 printf '%s\n' "TailRemote installed. Start it with: tailremote up"
 printf '%s\n' "For a Cinnamon/X11 session, log out and back in if X11 input support was just enabled."
+printf '%s\n' "For a monitorless host, run $SCRIPT_DIR/install-mint-xvfb-deps.sh, then enable tailremote-xvfb.service."

@@ -76,8 +76,9 @@ static char *build_status_json(tr_host_t *host, const tailhttp_req_t *req, bool 
     tr_jb_kv_bool(&jb, "launchAtLogin", false);
     tr_jb_kv_bool(&jb, "remoteUnlock", false);
     tr_jb_kv_bool(&jb, "displayModes", true);
-    tr_jb_kv_bool(&jb, "virtualDisplays", true);
-    tr_jb_kv_bool(&jb, "virtualDisplayDriverInstalled", true);
+    bool virtual_displays = !tr_capture_is_x11_session();
+    tr_jb_kv_bool(&jb, "virtualDisplays", virtual_displays);
+    tr_jb_kv_bool(&jb, "virtualDisplayDriverInstalled", virtual_displays);
 
     tr_jb_kv_arr_begin(&jb, "sessions");
     for (int i = 0; i < TR_MAX_SESSIONS; ++i) {

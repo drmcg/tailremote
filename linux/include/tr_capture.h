@@ -58,6 +58,9 @@ typedef struct tr_capture tr_capture_t;
 /* Enumerate Hyprland / Wayland outputs. Returns count written (<= max_out), or < 0 on error. */
 int tr_capture_list_displays(tr_display_t *out, int max_out);
 
+/* True when this process is in an X11 session (including X11 without XDG_SESSION_TYPE). */
+bool tr_capture_is_x11_session(void);
+
 /* Create or resize a headless Hyprland output (e.g. "TAILREMOTE"). Returns 0 on success. */
 int tr_capture_ensure_headless(int width, int height, int fps, float scale,
                                char *out_name, size_t out_cap);

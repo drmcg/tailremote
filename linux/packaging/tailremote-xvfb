@@ -1,0 +1,81 @@
+#!/bin/sh
+set -eu
+
+DISPLAY=${TAILREMOTE_XVFB_DISPLAY:-:99}
+SIZE=${TAILREMOTE_XVFB_SIZE:-1920x1080}
+
+case "$SIZE" in
+  *[!0-9x]*|x*|*x|*x*x*)
+    echo "Invalid TAILREMOTE_XVFB_SIZE: $SIZE (expected WIDTHxHEIGHT)" >&2
+    exit 2
+    ;;
+esac
+case "$SIZE" in
+  *x*) ;;
+  *)
+    echo "Invalid TAILREMOTE_XVFB_SIZE: $SIZE (expected WIDTHxHEIGHT)" >&2
+    exit 2
+    ;;
+esac
+WIDTH=${SIZE%x*}
+HEIGHT=${SIZE#*x}
+if [ "$WIDTH" -lt 640 ] || [ "$WIDTH" -gt 7680 ] ||
+   [ "$HEIGHT" -lt 480 ] || [ "$HEIGHT" -gt 4320 ]; then
+  echo "Xvfb size must be between 640x480 and 7680x4320" >&2
+  exit 2
+fi
+
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
+  echo "XDG_RUNTIME_DIR is not set; run this as a logged-in user or enable systemd lingering" >&2
+  exit 1
+fi
+
+AUTH_FILE=$(mktemp "$XDG_RUNTIME_DIR/tailremote-xvfb-auth.XXXXXX")
+chmod 600 "$AUTH_FILE"
+XVFB_PID=
+DESKTOP_PID=
+HOST_PID=
+cleanup() {
+  trap - TERM INT HUP EXIT
+  [ -n "$HOST_PID" ] && kill "$HOST_PID" 2>/dev/null || true
+  [ -n "$DESKTOP_PID" ] && kill "$DESKTOP_PID" 2>/dev/null || true
+  [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null || true
+  [ -n "$HOST_PID" ] && wait "$HOST_PID" 2>/dev/null || true
+  [ -n "$DESKTOP_PID" ] && wait "$DESKTOP_PID" 2>/dev/null || true
+  [ -n "$XVFB_PID" ] && wait "$XVFB_PID" 2>/dev/null || true
+  rm -f "$AUTH_FILE"
+}
+trap cleanup TERM INT HUP EXIT
+
+COOKIE=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+xauth -f "$AUTH_FILE" add "$DISPLAY" MIT-MAGIC-COOKIE-1 "$COOKIE"
+export DISPLAY XAUTHORITY="$AUTH_FILE"
+export XDG_SESSION_TYPE=x11
+unset WAYLAND_DISPLAY
+
+Xvfb "$DISPLAY" -auth "$AUTH_FILE" -screen "0 ${WIDTH}x${HEIGHT}x24" -nolisten tcp -noreset &
+XVFB_PID=$!
+ready=0
+for _ in $(seq 1 100); do
+  if ! kill -0 "$XVFB_PID" 2>/dev/null; then
+    echo "Xvfb exited before becoming ready" >&2
+    exit 1
+  fi
+  if xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  sleep 0.1
+done
+if [ "$ready" -ne 1 ]; then
+  echo "Timed out waiting for Xvfb on $DISPLAY" >&2
+  exit 1
+fi
+
+# This is a separate virtual desktop, not the machine's Cinnamon session.
+dbus-run-session -- startxfce4 &
+DESKTOP_PID=$!
+sleep 2
+tailremote up &
+HOST_PID=$!
+wait "$HOST_PID"

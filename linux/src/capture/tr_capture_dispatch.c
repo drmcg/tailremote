@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static bool linux_is_x11_session(void) {
+bool tr_capture_is_x11_session(void) {
     const char *session = getenv("XDG_SESSION_TYPE");
     if (session && strcmp(session, "x11") == 0) return true;
     return getenv("DISPLAY") != NULL && getenv("WAYLAND_DISPLAY") == NULL;
@@ -17,11 +17,11 @@ tr_capture_t *tr_capture_create(const char *display_id, int target_fps,
                                 tr_frame_cb on_frame, tr_cursor_cb on_cursor,
                                 void *userdata) {
 #ifdef TAILREMOTE_HAS_X11
-    if (linux_is_x11_session()) {
+    if (tr_capture_is_x11_session()) {
         return tr_capture_create_x11(display_id, target_fps, on_frame, on_cursor, userdata);
     }
 #else
-    (void)linux_is_x11_session;
+    (void)tr_capture_is_x11_session;
 #endif
     return tr_capture_create_wayland(display_id, target_fps, on_frame, on_cursor, userdata);
 }

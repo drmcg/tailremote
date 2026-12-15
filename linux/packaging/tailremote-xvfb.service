@@ -1,0 +1,15 @@
+[Unit]
+Description=TailRemote isolated headless X11 desktop (Xvfb + Xfce)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/tailremote-xvfb
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+KillMode=control-group
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

@@ -33,7 +33,7 @@ int tr_capture_list_displays(tr_display_t *out, int max_out) {
     }
 
 #ifdef TAILREMOTE_HAS_X11
-    if (getenv("XDG_SESSION_TYPE") && strcmp(getenv("XDG_SESSION_TYPE"), "x11") == 0) {
+    if (tr_capture_is_x11_session()) {
         Display *dpy = XOpenDisplay(NULL);
         if (dpy) {
             int screen = DefaultScreen(dpy);
@@ -114,8 +114,7 @@ int tr_capture_list_displays(tr_display_t *out, int max_out) {
 int tr_capture_ensure_headless(int width, int height, int fps, float scale,
                                char *out_name, size_t out_cap) {
 #ifdef TAILREMOTE_HAS_X11
-    const char *session = getenv("XDG_SESSION_TYPE");
-    if (session && strcmp(session, "x11") == 0) {
+    if (tr_capture_is_x11_session()) {
         if (out_name && out_cap) out_name[0] = '\0';
         fprintf(stderr, "[capture] virtual/headless displays are not supported on X11\n");
         return -1;
@@ -192,8 +191,7 @@ int tr_capture_ensure_headless(int width, int height, int fps, float scale,
 
 int tr_capture_remove_headless(const char *name) {
 #ifdef TAILREMOTE_HAS_X11
-    const char *session = getenv("XDG_SESSION_TYPE");
-    if (session && strcmp(session, "x11") == 0) return -1;
+    if (tr_capture_is_x11_session()) return -1;
 #endif
     const char *target = (name && name[0]) ? name : "TAILREMOTE";
     const char *argv[] = {"hyprctl", "output", "remove", target, NULL};

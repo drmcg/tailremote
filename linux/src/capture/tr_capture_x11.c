@@ -23,8 +23,14 @@ typedef struct {
     Window root;
     pthread_t thread;
     bool started;
-    bool stop;
+    atomic_bool stop;
 } tr_x11_capture_ctx_t;
+
+static int64_t x11_monotonic_us(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (int64_t)ts.tv_sec * 1000000LL + (int64_t)ts.tv_nsec / 1000LL;
+}
 
 static void emit_x11_frame(tr_capture_t *cap, tr_x11_capture_ctx_t *ctx) {
     XImage *image = XGetImage(ctx->dpy, ctx->root, 0, 0,
@@ -42,7 +48,7 @@ static void emit_x11_frame(tr_capture_t *cap, tr_x11_capture_ctx_t *ctx) {
     frame.dmabuf_fd = -1;
     frame.shm_data = (const uint8_t *)image->data;
     frame.shm_size = (size_t)image->bytes_per_line * (size_t)image->height;
-    frame.pts_us = (int64_t)time(NULL) * 1000000LL;
+    frame.pts_us = x11_monotonic_us();
     frame.is_dmabuf = false;
     if (cap->on_frame) cap->on_frame(&frame, cap->userdata);
     XDestroyImage(image);
@@ -53,7 +59,7 @@ static void *x11_capture_thread(void *arg) {
     tr_x11_capture_ctx_t *ctx = cap->x11_ctx;
     int fps = cap->target_fps > 0 ? cap->target_fps : 30;
     useconds_t delay = (useconds_t)(1000000 / fps);
-    while (!ctx->stop) {
+    while (!atomic_load(&ctx->stop)) {
         emit_x11_frame(cap, ctx);
         usleep(delay);
     }
@@ -69,6 +75,7 @@ tr_capture_t *tr_capture_create_x11(const char *display_id, int target_fps,
     if (!cap) return NULL;
     tr_x11_capture_ctx_t *ctx = calloc(1, sizeof(*ctx));
     if (!ctx) { free(cap); return NULL; }
+    atomic_init(&ctx->stop, false);
 
     ctx->dpy = XOpenDisplay(NULL);
     if (!ctx->dpy) { free(ctx); free(cap); return NULL; }
@@ -92,7 +99,7 @@ tr_capture_t *tr_capture_create_x11(const char *display_id, int target_fps,
 int tr_capture_start_x11(tr_capture_t *cap) {
     if (!cap || cap->started) return -1;
     tr_x11_capture_ctx_t *ctx = cap->x11_ctx;
-    ctx->stop = false;
+    atomic_store(&ctx->stop, false);
     atomic_store(&cap->active, true);
     if (pthread_create(&ctx->thread, NULL, x11_capture_thread, cap) != 0) {
         atomic_store(&cap->active, false);
@@ -105,7 +112,7 @@ int tr_capture_start_x11(tr_capture_t *cap) {
 void tr_capture_stop_x11(tr_capture_t *cap) {
     if (!cap || !cap->started) return;
     tr_x11_capture_ctx_t *ctx = cap->x11_ctx;
-    ctx->stop = true;
+    atomic_store(&ctx->stop, true);
     pthread_join(ctx->thread, NULL);
     cap->started = false;
 }
