@@ -53,7 +53,7 @@ export DISPLAY XAUTHORITY="$AUTH_FILE"
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 
-Xvfb "$DISPLAY" -auth "$AUTH_FILE" -screen "0 ${WIDTH}x${HEIGHT}x24" -nolisten tcp -noreset &
+Xvfb "$DISPLAY" -auth "$AUTH_FILE" -screen 0 "${WIDTH}x${HEIGHT}x24" -nolisten tcp -noreset &
 XVFB_PID=$!
 ready=0
 for _ in $(seq 1 100); do
