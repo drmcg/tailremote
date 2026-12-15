@@ -100,6 +100,20 @@ set(TR_WOL_SOURCES
 )
 
 set(TR_LINUX_SOURCES
+  src/tr_json.c
+  src/tr_proc.c
+  src/tr_settings.c
+  src/tr_tailscale.c
+  src/transfer/tr_transfer.c
+  src/transfer/tr_transfer_clipboard.c
+  ${TR_WOL_SOURCES}
+  src/host/tr_host.c
+  src/host/tr_host_http.c
+  src/host/tr_host_status.c
+  src/host/tr_host_media.c
+  src/host/tr_host_offer.c
+  src/host/tr_host_sessions.c
+  src/host/tr_host_transfer.c
   src/capture/tr_capture_dispatch.c
   src/capture/tr_capture_hypr.c
   src/capture/tr_capture_displays.c
