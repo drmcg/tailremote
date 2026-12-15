@@ -3,6 +3,7 @@ Description=TailRemote Native Linux Host
 Documentation=https://github.com/LewisOrton/tailremote
 After=graphical-session.target pipewire.service wireplumber.service
 PartOf=graphical-session.target
+Conflicts=tailremote-xvfb.service
 
 [Service]
 Type=simple

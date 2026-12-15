@@ -1,6 +1,7 @@
 [Unit]
 Description=TailRemote isolated headless X11 desktop (Xvfb + Xfce)
 After=network.target
+Conflicts=tailremote-host.service
 
 [Service]
 Type=simple
