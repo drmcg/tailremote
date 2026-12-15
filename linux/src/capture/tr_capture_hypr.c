@@ -377,9 +377,9 @@ static void wake_capture_thread(tr_capture_t *cap) {
     }
 }
 
-tr_capture_t *tr_capture_create(const char *display_id, int target_fps,
-                                tr_frame_cb on_frame, tr_cursor_cb on_cursor,
-                                void *userdata) {
+tr_capture_t *tr_capture_create_wayland(const char *display_id, int target_fps,
+                                         tr_frame_cb on_frame, tr_cursor_cb on_cursor,
+                                         void *userdata) {
     if (!on_frame) {
         return NULL;
     }
@@ -420,10 +420,11 @@ tr_capture_t *tr_capture_create(const char *display_id, int target_fps,
     atomic_init(&cap->show_cursor, false);
     atomic_init(&cap->cursor_dirty, false);
     atomic_init(&cap->dmabuf_disabled, false);
+    cap->backend = 1;
     return cap;
 }
 
-int tr_capture_start(tr_capture_t *cap) {
+int tr_capture_start_wayland(tr_capture_t *cap) {
     if (!cap || cap->started) {
         return -1;
     }
@@ -439,7 +440,7 @@ int tr_capture_start(tr_capture_t *cap) {
     return 0;
 }
 
-void tr_capture_stop(tr_capture_t *cap) {
+void tr_capture_stop_wayland(tr_capture_t *cap) {
     if (!cap || !cap->started) {
         return;
     }
@@ -451,7 +452,7 @@ void tr_capture_stop(tr_capture_t *cap) {
     tr_capture_release_cursor_hide(cap);
 }
 
-void tr_capture_set_show_cursor(tr_capture_t *cap, bool show) {
+void tr_capture_set_show_cursor_wayland(tr_capture_t *cap, bool show) {
     if (!cap) {
         return;
     }
@@ -463,7 +464,7 @@ void tr_capture_set_show_cursor(tr_capture_t *cap, bool show) {
     }
 }
 
-void tr_capture_disable_dmabuf(tr_capture_t *cap) {
+void tr_capture_disable_dmabuf_wayland(tr_capture_t *cap) {
     if (!cap) {
         return;
     }
@@ -473,7 +474,7 @@ void tr_capture_disable_dmabuf(tr_capture_t *cap) {
     }
 }
 
-void tr_capture_request_settle(tr_capture_t *cap) {
+void tr_capture_request_settle_wayland(tr_capture_t *cap) {
     if (!cap) {
         return;
     }
@@ -481,11 +482,11 @@ void tr_capture_request_settle(tr_capture_t *cap) {
     wake_capture_thread(cap);
 }
 
-void tr_capture_destroy(tr_capture_t *cap) {
+void tr_capture_destroy_wayland(tr_capture_t *cap) {
     if (!cap) {
         return;
     }
-    tr_capture_stop(cap);
+    tr_capture_stop_wayland(cap);
     tr_capture_release_cursor_hide(cap);
     if (cap->wake_fd >= 0) {
         close(cap->wake_fd);

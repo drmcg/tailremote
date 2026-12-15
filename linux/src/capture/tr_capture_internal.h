@@ -67,6 +67,8 @@ typedef struct {
 } dmabuf_buf_t;
 
 struct tr_capture {
+    int          backend; /* 1=Wayland, 2=X11 */
+    void        *x11_ctx;
     char         display_id[64];
     int          target_fps;
     tr_frame_cb  on_frame;
@@ -156,3 +158,21 @@ bool tr_capture_open_wayland(tr_capture_t *cap);
 void tr_capture_close_wayland(tr_capture_t *cap);
 void tr_capture_start_frame(tr_capture_t *cap);
 void tr_capture_release_dmabufs(tr_capture_t *cap);
+
+bool tr_capture_open_x11(tr_capture_t *cap);
+void tr_capture_close_x11(tr_capture_t *cap);
+tr_capture_t *tr_capture_create_wayland(const char *display_id, int target_fps,
+                                        tr_frame_cb on_frame, tr_cursor_cb on_cursor,
+                                        void *userdata);
+int tr_capture_start_wayland(tr_capture_t *cap);
+void tr_capture_stop_wayland(tr_capture_t *cap);
+void tr_capture_destroy_wayland(tr_capture_t *cap);
+void tr_capture_set_show_cursor_wayland(tr_capture_t *cap, bool show);
+void tr_capture_disable_dmabuf_wayland(tr_capture_t *cap);
+void tr_capture_request_settle_wayland(tr_capture_t *cap);
+tr_capture_t *tr_capture_create_x11(const char *display_id, int target_fps,
+                                    tr_frame_cb on_frame, tr_cursor_cb on_cursor,
+                                    void *userdata);
+int tr_capture_start_x11(tr_capture_t *cap);
+void tr_capture_stop_x11(tr_capture_t *cap);
+void tr_capture_destroy_x11(tr_capture_t *cap);

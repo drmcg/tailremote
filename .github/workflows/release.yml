@@ -330,9 +330,48 @@ jobs:
           path: dist/tailremote-*.pkg.tar.zst
           if-no-files-found: error
 
+  build-linux-mint:
+    if: needs.meta.outputs.signing_policy == 'release-signing'
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install Linux Mint / Ubuntu build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config \
+            libwayland-dev libwayland-bin wayland-protocols \
+            libpipewire-0.3-dev libssl-dev libcurl4-openssl-dev \
+            libx11-dev libxtst-dev wl-clipboard
+
+      - name: Build Linux Mint archive
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          cmake -S linux -B build-linux-mint -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux-mint --parallel
+          ctest --test-dir build-linux-mint --output-on-failure
+
+          mkdir -p dist/tailremote-${VERSION}/usr/bin dist/tailremote-${VERSION}/usr/share/tailremote dist/tailremote-${VERSION}/usr/lib/systemd/user dist/tailremote-${VERSION}/usr/share/applications
+          install -Dm755 build-linux-mint/tailremote dist/tailremote-${VERSION}/usr/bin/tailremote
+          cp -a web dist/tailremote-${VERSION}/usr/share/tailremote/web
+          install -Dm755 linux/packaging/install-mint.sh dist/tailremote-${VERSION}/install-mint.sh
+          install -Dm755 linux/packaging/waybar-tailremote.sh dist/tailremote-${VERSION}/usr/share/tailremote/waybar-tailremote.sh
+          install -Dm644 linux/packaging/tailremote-host.service dist/tailremote-${VERSION}/usr/lib/systemd/user/tailremote-host.service
+          install -Dm644 linux/packaging/tailremote.desktop dist/tailremote-${VERSION}/usr/share/applications/tailremote.desktop
+
+          tar -C dist -czf "dist/tailremote-${VERSION}-linux-mint-x86_64.tar.gz" "tailremote-${VERSION}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux-mint-x86_64
+          path: dist/tailremote-*.tar.gz
+          if-no-files-found: error
+
   publish:
     if: needs.meta.outputs.signing_policy == 'release-signing'
-    needs: [meta, build-macos, build-windows, build-linux-arch]
+    needs: [meta, build-macos, build-windows, build-linux-arch, build-linux-mint]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -357,6 +396,12 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: linux-arch-x86_64
+          path: release-artifacts
+
+      - name: Download final Linux Mint / Ubuntu artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: linux-mint-x86_64
           path: release-artifacts
 
       - name: Generate latest.json
@@ -388,7 +433,11 @@ jobs:
             cp "$pkg" "latest-aliases/tailremote-x86_64.pkg.tar.zst"
             break
           done
-          (cd release-artifacts && shopt -s nullglob && sha256sum TailRemote-* tailremote-*.pkg.tar.zst > SHA256SUMS.txt)
+          for pkg in release-artifacts/tailremote-*-linux-mint-x86_64.tar.gz; do
+            cp "$pkg" "latest-aliases/tailremote-linux-mint-x86_64.tar.gz"
+            break
+          done
+          (cd release-artifacts && shopt -s nullglob && sha256sum TailRemote-* tailremote-*.pkg.tar.zst tailremote-*.tar.gz > SHA256SUMS.txt)
           (cd latest-aliases && shopt -s nullglob && for f in TailRemote-* tailremote-*; do sha256sum "$f" > "${f}.sha256"; done)
           ls -la release-artifacts latest-aliases
 
@@ -430,6 +479,7 @@ jobs:
           subject-path: |
             release-artifacts/TailRemote-*
             release-artifacts/tailremote-*.pkg.tar.zst
+            release-artifacts/tailremote-*.tar.gz
             release-artifacts/SHA256SUMS.txt
 
       - name: Upload fallback binaries to Cloudflare R2 (if configured)

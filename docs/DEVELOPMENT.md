@@ -35,6 +35,24 @@ cmake --build linux/build
 ctest --test-dir linux/build --output-on-failure
 ```
 
+### Linux Mint / Ubuntu (Wayland or X11)
+Install the build dependencies:
+
+```sh
+sudo apt update
+sudo apt install build-essential cmake ninja-build pkg-config \
+  libwayland-dev libwayland-bin wayland-protocols \
+  libpipewire-0.3-dev libssl-dev libcurl4-openssl-dev \
+  libx11-dev libxtst-dev wl-clipboard
+
+cmake -S linux -B linux/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build linux/build
+ctest --test-dir linux/build --output-on-failure
+sudo install -Dm755 linux/build/tailremote /usr/bin/tailremote
+```
+
+Mint Cinnamon X11 sessions use X11 capture and XTest input. Wayland sessions require the compositor to provide `zwlr-screencopy-v1`, while virtual/headless displays remain Hyprland-only.
+
 ### Slim WebRTC Source Build (macOS Benchmark / Receiver Harness Only)
 Production macOS, Windows, and Linux builds use the in-tree C `tailrtc/` engine. If you want to run the macOS head-to-head `MediaTransport` benchmark against libwebrtc M158 as a reference receiver:
 

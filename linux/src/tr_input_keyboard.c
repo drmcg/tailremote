@@ -1,4 +1,5 @@
 #include "tr_input_keymap.h"
+#include <ctype.h>
 #include "tr_input_wayland_internal.h"
 
 bool tr_input_key_bitset_get(const uint64_t bits[4], uint32_t keycode) {
@@ -208,6 +209,48 @@ int tr_input_upload_xkb_keymap(struct zwp_virtual_keyboard_v1 *vkbd) {
 }
 
 void tr_input_key(tr_input_t *in, const char *dom_code, bool down, uint8_t mods) {
+    if (!in || !dom_code) return;
+#ifdef TAILREMOTE_HAS_X11
+    if (in->backend == 2 && in->x11_display) {
+        static const char *x11_names[][2] = {
+            {"Escape","Escape"},{"Enter","Return"},{"Space","space"},{"Tab","Tab"},
+            {"Backspace","BackSpace"},{"ArrowLeft","Left"},{"ArrowRight","Right"},
+            {"ArrowUp","Up"},{"ArrowDown","Down"},{"Home","Home"},{"End","End"},
+            {"PageUp","Prior"},{"PageDown","Next"},{"Insert","Insert"},{"Delete","Delete"},
+            {"ShiftLeft","Shift_L"},{"ShiftRight","Shift_R"},{"ControlLeft","Control_L"},
+            {"ControlRight","Control_R"},{"AltLeft","Alt_L"},{"AltRight","Alt_R"},
+            {"MetaLeft","Super_L"},{"MetaRight","Super_R"}
+        };
+        const char *name = dom_code;
+        if (strncmp(dom_code, "Key", 3) == 0 && dom_code[3] && dom_code[4] == '\0') {
+            char key[2] = {(char)tolower((unsigned char)dom_code[3]), '\0'};
+            name = strdup(key);
+        } else if (strncmp(dom_code, "Digit", 5) == 0 && dom_code[5] && dom_code[6] == '\0') {
+            char key[2] = {dom_code[5], '\0'};
+            name = strdup(key);
+        } else {
+            for (size_t i = 0; i < sizeof(x11_names)/sizeof(x11_names[0]); ++i) {
+                if (strcmp(dom_code, x11_names[i][0]) == 0) { name = x11_names[i][1]; break; }
+            }
+        }
+        Display *dpy = (Display *)in->x11_display;
+        KeySym sym = XStringToKeysym(name);
+        if (strncmp(dom_code, "Key", 3) == 0 || strncmp(dom_code, "Digit", 5) == 0) {
+            free((void *)name);
+        }
+        pthread_mutex_lock(&in->lock);
+        if (sym != NoSymbol) {
+            KeyCode keycode = XKeysymToKeycode(dpy, sym);
+            if (keycode) {
+                XTestFakeKeyEvent(dpy, keycode, down ? True : False, CurrentTime);
+                XFlush(dpy);
+                in->x11_pressed_keycodes[keycode] = down ? 1u : 0u;
+            }
+        }
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
     if (!in || !dom_code) {
         return;
     }
@@ -253,4 +296,3 @@ void tr_input_key(tr_input_t *in, const char *dom_code, bool down, uint8_t mods)
     }
     pthread_mutex_unlock(&in->lock);
 }
-
