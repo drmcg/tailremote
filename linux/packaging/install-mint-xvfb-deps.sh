@@ -31,7 +31,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y xvfb xauth x11-utils xfce4 dbus-daemon dbus-x11
+apt-get install -y xvfb xauth x11-utils xfce4 xfce4-screensaver dbus-daemon dbus-x11
 
 cat <<'EOF'
 Xvfb/Xfce runtime dependencies installed.

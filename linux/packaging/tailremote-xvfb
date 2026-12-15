@@ -73,7 +73,41 @@ if [ "$ready" -ne 1 ]; then
 fi
 
 # This is a separate virtual desktop, not the machine's Cinnamon session.
-dbus-run-session -- startxfce4 &
+# If the viewer logs out of Xfce, bring up a fresh desktop on the same Xvfb
+# display so the host remains reachable without restarting TailRemote.
+run_xfce_session() (
+  export XDG_CONFIG_HOME=${TAILREMOTE_XFCE_CONFIG_HOME:-"$HOME/.config/tailremote-xfce"}
+  mkdir -p "$XDG_CONFIG_HOME/autostart"
+  for locker in light-locker xscreensaver; do
+    cat > "$XDG_CONFIG_HOME/autostart/${locker}.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Disable conflicting ${locker} for TailRemote's locked virtual desktop
+Hidden=true
+EOF
+  done
+  cat > "$XDG_CONFIG_HOME/autostart/tailremote-lock.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Lock TailRemote virtual desktop
+Exec=/usr/bin/tailremote-xfce-lock
+OnlyShowIn=XFCE;
+EOF
+  dbus-run-session -- startxfce4
+)
+
+supervise_xfce() {
+  while :; do
+    if run_xfce_session; then
+      rc=0
+    else
+      rc=$?
+    fi
+    echo "Xfce session exited (status $rc); restarting in 2 seconds"
+    sleep 2
+  done
+}
+supervise_xfce &
 DESKTOP_PID=$!
 sleep 2
 tailremote up &
