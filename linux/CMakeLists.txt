@@ -17,6 +17,12 @@ pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
 pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)
+pkg_check_modules(X11 QUIET IMPORTED_TARGET x11)
+pkg_check_modules(XTST QUIET IMPORTED_TARGET xtst)
+
+if(X11_FOUND AND XTST_FOUND)
+  set(TAILREMOTE_HAS_X11 1)
+endif()
 
 set(TR_WL_GENERATED_HDRS "")
 set(TR_WL_GENERATED_SRCS "")
@@ -94,20 +100,7 @@ set(TR_WOL_SOURCES
 )
 
 set(TR_LINUX_SOURCES
-  src/tr_json.c
-  src/tr_proc.c
-  src/tr_settings.c
-  src/tr_tailscale.c
-  src/transfer/tr_transfer.c
-  src/transfer/tr_transfer_clipboard.c
-  ${TR_WOL_SOURCES}
-  src/host/tr_host.c
-  src/host/tr_host_http.c
-  src/host/tr_host_status.c
-  src/host/tr_host_media.c
-  src/host/tr_host_offer.c
-  src/host/tr_host_sessions.c
-  src/host/tr_host_transfer.c
+  src/capture/tr_capture_dispatch.c
   src/capture/tr_capture_hypr.c
   src/capture/tr_capture_displays.c
   src/capture/tr_capture_wayland.c
@@ -143,6 +136,9 @@ set(TR_LINUX_SOURCES
   ${TR_WL_GENERATED_SRCS}
   ${TR_WL_GENERATED_HDRS}
 )
+if(X11_FOUND AND XTST_FOUND)
+  list(APPEND TR_LINUX_SOURCES src/capture/tr_capture_x11.c)
+endif()
 
 add_executable(tailremote ${TR_LINUX_SOURCES})
 target_include_directories(tailremote PRIVATE
@@ -159,6 +155,11 @@ target_compile_definitions(tailremote PRIVATE
   TAILREMOTE_HAS_VAAPI=1
   _GNU_SOURCE
 )
+if(X11_FOUND AND XTST_FOUND)
+  target_compile_definitions(tailremote PRIVATE TAILREMOTE_HAS_X11=1)
+  target_link_libraries(tailremote PRIVATE PkgConfig::X11 PkgConfig::XTST)
+endif()
+
 target_compile_options(tailremote PRIVATE
   -Wall -Wextra -Werror
   $<$<C_COMPILER_ID:GNU>:-Wno-format-truncation>

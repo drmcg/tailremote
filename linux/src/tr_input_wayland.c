@@ -300,10 +300,18 @@ tr_input_t *tr_input_create_for_display(const char *display_id) {
 
     in->display = wl_display_connect(NULL);
     if (!in->display) {
+#ifdef TAILREMOTE_HAS_X11
+        in->x11_display = XOpenDisplay(NULL);
+        if (in->x11_display) {
+            in->backend = 2;
+            return in;
+        }
+#endif
         pthread_mutex_destroy(&in->lock);
         free(in);
         return NULL;
     }
+    in->backend = 1;
 
     in->registry = wl_display_get_registry(in->display);
     if (!in->registry) {
@@ -343,6 +351,10 @@ void tr_input_set_output(tr_input_t *in, const char *display_id) {
         return;
     }
 
+#ifdef TAILREMOTE_HAS_X11
+    if (in->backend == 2) return;
+#endif
+
     pthread_mutex_lock(&in->lock);
     if (display_id && display_id[0]) {
         snprintf(in->target_output_name, sizeof(in->target_output_name), "%s", display_id);
@@ -365,6 +377,16 @@ void tr_input_destroy(tr_input_t *in) {
     tr_input_release_all(in);
 
     pthread_mutex_lock(&in->lock);
+#ifdef TAILREMOTE_HAS_X11
+    if (in->backend == 2 && in->x11_display) {
+        XCloseDisplay((Display *)in->x11_display);
+
+        pthread_mutex_unlock(&in->lock);
+        pthread_mutex_destroy(&in->lock);
+        free(in);
+        return;
+    }
+#endif
     if (in->idle_inhibitor) {
         zwp_idle_inhibitor_v1_destroy(in->idle_inhibitor);
         in->idle_inhibitor = NULL;
@@ -439,6 +461,19 @@ void tr_input_mouse_move(tr_input_t *in, double norm_x, double norm_y) {
     const uint32_t x = (uint32_t)(norm_x * 65535.0 + 0.5);
     const uint32_t y = (uint32_t)(norm_y * 65535.0 + 0.5);
 
+#ifdef TAILREMOTE_HAS_X11
+    if (in->backend == 2 && in->x11_display) {
+        Display *dpy = (Display *)in->x11_display;
+        int sx = DisplayWidth(dpy, DefaultScreen(dpy));
+        int sy = DisplayHeight(dpy, DefaultScreen(dpy));
+        pthread_mutex_lock(&in->lock);
+        XTestFakeMotionEvent(dpy, -1, (int)(norm_x * sx), (int)(norm_y * sy), CurrentTime);
+        XFlush(dpy);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
+
     pthread_mutex_lock(&in->lock);
     sync_wayland_events_locked(in, false);
     if (in->vptr && in->display) {
@@ -458,6 +493,18 @@ void tr_input_mouse_button(tr_input_t *in, uint32_t button_index, bool down) {
     if (code == 0) {
         return;
     }
+
+#ifdef TAILREMOTE_HAS_X11
+    if (in->backend == 2 && in->x11_display) {
+        static const unsigned int x11_buttons[5] = {1, 2, 3, 8, 9};
+        Display *dpy = (Display *)in->x11_display;
+        pthread_mutex_lock(&in->lock);
+        XTestFakeButtonEvent(dpy, x11_buttons[button_index], down ? True : False, CurrentTime);
+        XFlush(dpy);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
 
     pthread_mutex_lock(&in->lock);
     sync_wayland_events_locked(in, false);
@@ -495,6 +542,30 @@ void tr_input_mouse_wheel(tr_input_t *in, double dx, double dy) {
     if (dy < -10000.0) dy = -10000.0;
     if (dy >  10000.0) dy =  10000.0;
 
+#ifdef TAILREMOTE_HAS_X11
+    if (in->backend == 2 && in->x11_display) {
+        Display *dpy = (Display *)in->x11_display;
+        pthread_mutex_lock(&in->lock);
+        if (dy > 0.0) {
+            XTestFakeButtonEvent(dpy, 4, True, CurrentTime);
+            XTestFakeButtonEvent(dpy, 4, False, CurrentTime);
+        } else if (dy < 0.0) {
+            XTestFakeButtonEvent(dpy, 5, True, CurrentTime);
+            XTestFakeButtonEvent(dpy, 5, False, CurrentTime);
+        }
+        if (dx > 0.0) {
+            XTestFakeButtonEvent(dpy, 6, True, CurrentTime);
+            XTestFakeButtonEvent(dpy, 6, False, CurrentTime);
+        } else if (dx < 0.0) {
+            XTestFakeButtonEvent(dpy, 7, True, CurrentTime);
+            XTestFakeButtonEvent(dpy, 7, False, CurrentTime);
+        }
+        XFlush(dpy);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
+
     pthread_mutex_lock(&in->lock);
     sync_wayland_events_locked(in, false);
     if (in->vptr && in->display) {
@@ -522,6 +593,27 @@ void tr_input_release_all(tr_input_t *in) {
     }
 
     pthread_mutex_lock(&in->lock);
+#ifdef TAILREMOTE_HAS_X11
+    if (in->backend == 2 && in->x11_display) {
+        Display *dpy = (Display *)in->x11_display;
+        for (uint32_t idx = 0; idx <= 4u; ++idx) {
+            if (in->held_buttons & (1u << idx)) {
+                static const unsigned int x11_buttons[5] = {1, 2, 3, 8, 9};
+                XTestFakeButtonEvent(dpy, x11_buttons[idx], False, CurrentTime);
+            }
+        }
+        in->held_buttons = 0;
+        for (uint32_t i = 0; i < 256u; ++i) {
+            if (in->x11_pressed_keycodes[i]) {
+                XTestFakeKeyEvent(dpy, in->x11_pressed_keycodes[i], False, CurrentTime);
+                in->x11_pressed_keycodes[i] = 0;
+            }
+        }
+        XFlush(dpy);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
     if (in->display) {
         const uint32_t ts = tr_input_now_ms();
         bool need_flush = false;
@@ -569,6 +661,10 @@ void tr_input_set_idle_inhibit(tr_input_t *in, bool active) {
     if (!in) {
         return;
     }
+
+#ifdef TAILREMOTE_HAS_X11
+    if (in->backend == 2) return;
+#endif
 
     pthread_mutex_lock(&in->lock);
     if (in->display && in->idle_mgr && in->compositor) {

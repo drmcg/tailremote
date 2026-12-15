@@ -19,6 +19,12 @@
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
 
+#ifdef TAILREMOTE_HAS_X11
+#include <X11/Xlib.h>
+#include <X11/keysym.h>
+#include <X11/extensions/XTest.h>
+#endif
+
 enum {
     TR_XKB_MOD_SHIFT = 1u << 0,
     TR_XKB_MOD_LOCK  = 1u << 1,
@@ -55,6 +61,8 @@ typedef struct tr_input_output {
 
 struct tr_input {
     pthread_mutex_t lock;
+    void *x11_display;
+    int backend; /* 1=Wayland, 2=X11 */
 
     struct wl_display *display;
     struct wl_registry *registry;
@@ -81,6 +89,7 @@ struct tr_input {
 
     uint32_t held_buttons;      /* bitmask by DOM button_index (0..4) */
     uint64_t pressed_keys[4];   /* bitset for Linux evdev keycodes 0..255 */
+    uint32_t x11_pressed_keycodes[256];
     uint32_t mods_depressed;
     uint32_t mods_locked;
 };

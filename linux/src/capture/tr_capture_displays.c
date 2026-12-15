@@ -11,6 +11,10 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+#ifdef TAILREMOTE_HAS_X11
+#include <X11/Xlib.h>
+#endif
+
 enum {
     TR_HYPRCTL_TIMEOUT_MS = 2000,
     TR_HYPRCTL_MAX_BYTES  = 1024 * 1024,
@@ -27,6 +31,25 @@ int tr_capture_list_displays(tr_display_t *out, int max_out) {
     if (!out || max_out <= 0) {
         return -1;
     }
+
+#ifdef TAILREMOTE_HAS_X11
+    if (getenv("XDG_SESSION_TYPE") && strcmp(getenv("XDG_SESSION_TYPE"), "x11") == 0) {
+        Display *dpy = XOpenDisplay(NULL);
+        if (dpy) {
+            int screen = DefaultScreen(dpy);
+            memset(out, 0, sizeof(*out));
+            snprintf(out[0].id, sizeof(out[0].id), "X11");
+            snprintf(out[0].name, sizeof(out[0].name), "X11 screen");
+            out[0].width = DisplayWidth(dpy, screen);
+            out[0].height = DisplayHeight(dpy, screen);
+            out[0].refresh_hz = 60;
+            out[0].scale = 1.0f;
+            out[0].primary = true;
+            XCloseDisplay(dpy);
+            return 1;
+        }
+    }
+#endif
 
     const char *argv[] = {"hyprctl", "-j", "monitors", NULL};
     char *json = NULL;
@@ -90,6 +113,14 @@ int tr_capture_list_displays(tr_display_t *out, int max_out) {
 
 int tr_capture_ensure_headless(int width, int height, int fps, float scale,
                                char *out_name, size_t out_cap) {
+#ifdef TAILREMOTE_HAS_X11
+    const char *session = getenv("XDG_SESSION_TYPE");
+    if (session && strcmp(session, "x11") == 0) {
+        if (out_name && out_cap) out_name[0] = '\0';
+        fprintf(stderr, "[capture] virtual/headless displays are not supported on X11\n");
+        return -1;
+    }
+#endif
     if (width <= 0)  width = 1920;
     if (height <= 0) height = 1080;
     if (fps <= 0)    fps = 60;
@@ -160,6 +191,10 @@ int tr_capture_ensure_headless(int width, int height, int fps, float scale,
 }
 
 int tr_capture_remove_headless(const char *name) {
+#ifdef TAILREMOTE_HAS_X11
+    const char *session = getenv("XDG_SESSION_TYPE");
+    if (session && strcmp(session, "x11") == 0) return -1;
+#endif
     const char *target = (name && name[0]) ? name : "TAILREMOTE";
     const char *argv[] = {"hyprctl", "output", "remove", target, NULL};
     return run_hyprctl(argv, NULL, NULL);

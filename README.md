@@ -204,10 +204,17 @@ open ~/Applications/TailRemote.app
 # Windows (CMake 3.24+ / Visual Studio 2022 Build Tools)
 .\windows\build.ps1 -Architecture x64
 
-# Omarchy / Arch Linux (CMake + Ninja + Wayland + PipeWire)
-./tailrtc/scripts/build_mbedtls_min.sh
+# Linux Mint / Ubuntu (X11 or Wayland)
+sudo apt update
+sudo apt install build-essential cmake ninja-build pkg-config \
+  libwayland-dev libwayland-bin wayland-protocols \
+  libpipewire-0.3-dev libssl-dev libcurl4-openssl-dev \
+  libx11-dev libxtst-dev wl-clipboard
 cmake -S linux -B linux/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build linux/build
+
+# Omarchy / Arch Linux (CMake + Ninja + Wayland + PipeWire)
+cmake -S linux -B linux/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 ```
 
 See **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** for Apple notarization (`macos/release.sh`), benchmark harness, and E2E test instructions.
