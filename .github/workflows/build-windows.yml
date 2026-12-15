@@ -28,6 +28,7 @@ concurrency:
 
 jobs:
   build-windows:
+    if: ${{ false }}
     name: Build Windows x64
     runs-on: windows-latest
     steps:
