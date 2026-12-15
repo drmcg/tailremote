@@ -10,19 +10,12 @@ on:
         description: 'Release notes (English default)'
         required: false
         default: ''
-      signing_policy:
-        description: 'SignPath policy (test-signing builds Windows artifacts without publishing)'
-        type: choice
-        options:
-          - test-signing
-          - release-signing
-        default: test-signing
       publish_cloudflare:
         description: 'Upload fallback binaries to R2 and deploy latest.json to Cloudflare Pages'
         type: boolean
         default: true
       draft:
-        description: 'Create GitHub Release as a draft (e.g. before swapping in signed Windows binaries)'
+        description: 'Create GitHub Release as a draft'
         type: boolean
         default: true
 
@@ -36,25 +29,16 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
-      signing_policy: ${{ steps.v.outputs.signing_policy }}
     steps:
       - id: v
         shell: bash
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            RAW="${{ inputs.version }}"
-            POLICY="${{ inputs.signing_policy }}"
-          else
-            RAW="${GITHUB_REF_NAME}"
-            POLICY="release-signing"
-          fi
+          RAW="${{ inputs.version }}"
           VERSION="${RAW#v}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "signing_policy=${POLICY}" >> "$GITHUB_OUTPUT"
 
   build-macos:
-    if: needs.meta.outputs.signing_policy == 'release-signing'
     needs: meta
     runs-on: macos-26
     steps:
@@ -295,7 +279,6 @@ jobs:
           if-no-files-found: error
 
   build-linux-arch:
-    if: needs.meta.outputs.signing_policy == 'release-signing'
     needs: meta
     runs-on: ubuntu-latest
     container: archlinux:base-devel
@@ -332,7 +315,6 @@ jobs:
           if-no-files-found: error
 
   build-linux-mint:
-    if: needs.meta.outputs.signing_policy == 'release-signing'
     needs: meta
     runs-on: ubuntu-latest
     steps:
@@ -371,7 +353,6 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: needs.meta.outputs.signing_policy == 'release-signing'
     needs: [meta, build-macos, build-linux-arch, build-linux-mint]
     runs-on: ubuntu-latest
     permissions:
