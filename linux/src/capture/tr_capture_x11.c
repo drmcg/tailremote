@@ -9,6 +9,8 @@
 #include <X11/Xutil.h>
 #include <time.h>
 #include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #ifdef TAILREMOTE_HAS_XRANDR
 #include <X11/extensions/Xrandr.h>
